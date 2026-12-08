@@ -1,0 +1,26 @@
+{
+  "name": "conselhos-mt",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Plataforma Integrada de Gestão de Conselhos Estaduais e Municipais (MT) — monorepo",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.9",
+    "npm": ">=10"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc -p apps/web/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p packages/ui/tsconfig.json",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "infra:status": "docker compose ps",
+    "infra:logs": "docker compose logs --tail=200 mysql"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}

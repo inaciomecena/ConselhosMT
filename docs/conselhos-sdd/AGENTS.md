@@ -1,0 +1,2 @@
+# Contrato dos agentes
+Leia README, DESIGN e SDD alvo. Execute uma microtarefa por sessão. Audite antes de editar. Informe arquivos previstos e dependências. Não altere contratos, stack ou design sem ADR. Não desative testes nem invente evidências. Faça migrations aditivas e teste rollback quando viável. Registre comando, resultado, arquivos, pendências e próximo ID em PROGRESSO.md. Pare se requisito regimental, acesso ou dependência estiver indefinido.

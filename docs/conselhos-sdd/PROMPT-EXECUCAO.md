@@ -1,0 +1,2 @@
+# Prompt para Codex/Kilo Code
+Leia AGENTS.md, README.md, DESIGN.md e PROGRESSO.md. Selecione a primeira microtarefa pendente do SDD autorizado. Inspecione o código, declare escopo e arquivos, implemente somente a tarefa, execute testes pertinentes e registre evidências. Não avance automaticamente para outro SDD. Para frontend, renderize em navegador e revise screenshots; não declare aprovação visual sem evidência. Se não houver ferramenta ou skill, registre limitação.

@@ -1,0 +1,10 @@
+{
+  "name": "@conselhos/api",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Serviço de negócio e autorização — esqueleto inicial (stack a validar no ADR 00.02)",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

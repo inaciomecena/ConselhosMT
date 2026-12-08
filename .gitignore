@@ -1,0 +1,24 @@
+# Dependências e build
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+
+# Ambiente e segredos (nenhum segredo no repositório)
+.env
+.env.*
+!.env.example
+
+# Logs e utilitários
+*.log
+npm-debug.log*
+.DS_Store
+
+# Dados locais de infraestrutura (armazenamento de documentos, volumes extraídos)
+var/
+
+# Editors
+.vscode/
+.idea/
