@@ -1,0 +1,47 @@
+# CI — SDD-00/00.04 (GitHub Actions)
+# Sem Docker/containers, sem implantação automática, sem segredos.
+# Permissões mínimas: apenas leitura do conteúdo.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, formatação, typecheck, testes e integridade
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configuração do Node.js (.nvmrc — LTS aprovado)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalação reproduzível
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Verificação de formatação
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Testes automatizados (inclui integridade arquitetural)
+        run: npm test
+
+      - name: Verificações de integridade do repositório (segredos, Docker, docs/ADRs)
+        run: npm run verify:repo

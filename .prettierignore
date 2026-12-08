@@ -1,0 +1,21 @@
+# Prettier não formata: dependências, builds e artefatos
+node_modules/
+dist/
+.next/
+coverage/
+logs/
+var/
+package-lock.json
+apps/api/src/generated/
+
+# Documentação já aprovada não pode sofrer reformatação (SDD-00/00.04 §4)
+docs/conselhos-sdd/
+docs/architecture/adr/
+
+# Binários e EOL preservado
+*.bat
+*.sh
+*.ps1
+*.png
+*.jpg
+*.rar

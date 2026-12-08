@@ -5,7 +5,7 @@
   "description": "Plataforma Integrada de Gestão de Conselhos Estaduais e Municipais (MT) — monorepo",
   "license": "UNLICENSED",
   "engines": {
-    "node": ">=20.9",
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0",
     "npm": ">=10"
   },
   "workspaces": [
@@ -13,14 +13,29 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "node --test test/",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "tsc -p apps/web/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p packages/ui/tsconfig.json",
-    "infra:up": "docker compose up -d",
-    "infra:down": "docker compose down",
-    "infra:status": "docker compose ps",
-    "infra:logs": "docker compose logs --tail=200 mysql"
+    "test": "node --test test/",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run verify:repo",
+    "verify:repo": "node scripts/verify-repo.mjs",
+    "db:generate": "npm run -w @conselhos/api db:generate",
+    "db:validate": "npm run -w @conselhos/api db:validate",
+    "db:migrate:dev": "npm run -w @conselhos/api db:migrate:dev",
+    "db:migrate:deploy": "npm run -w @conselhos/api db:migrate:deploy",
+    "db:migrate:status": "npm run -w @conselhos/api db:migrate:status",
+    "db:studio": "npm run -w @conselhos/api db:studio",
+    "infra:status": "node scripts/infra-status.mjs"
   },
   "devDependencies": {
-    "typescript": "^5.7.0"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.75.0"
   }
 }

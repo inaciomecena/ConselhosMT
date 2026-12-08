@@ -1,127 +1,143 @@
 # Ambientes e configuração — Conselhos MT
 
-Referência de ambientes, versões e preparação de máquina (SDD-00/00.03; ADR-011).
+Referência de ambientes, versões e preparação de máquina (SDD-00/00.03; ADR-011 revisado).
 Complementa o [README](../../README.md) e o [ADR-011 — Implantação e ambientes](adr/ADR-011.md).
 
-## 1. Versões adotadas
+> **Decisão de infraestrutura (2026-12-08):** a plataforma **não usa Docker** em nenhum
+> ambiente. A arquitetura segue o padrão operacional do **SIGSEAF**: MySQL nativo como
+> serviço do sistema, aplicações Node executadas diretamente, scripts `.bat` (Windows) e
+> `.sh` (macOS/Linux), `nginx.exe` como reverse proxy na VM Windows de execução.
+> Esta decisão substitui a menção a Docker Compose/containers do enunciado original da
+> microtarefa 00.03 (divergência registrada em PROGRESSO.md e no ADR-011).
 
-| Ferramenta | Versão | Onde é fixada | Justificativa |
-|---|---|---|---|
-| Node.js | **26 LTS** (recomendado) | `.nvmrc` | LTS corrente em 2026; compatível com Next.js e NestJS. Mínimo suportado: `>=20.9` (campo `engines` do `package.json`). |
-| npm | **>= 10** (recomendado 11+) | `engines.npm` | Workspaces e `npm ci` no lockfile v3. |
-| Docker Compose | **>= 2.24** (v2 CLI) | documentado aqui | Interpolação `${VAR:?}` e healthcheck; testado com Compose v5.5.1. |
-| Docker Engine/ Desktop | qualquer estável recente | documentado aqui | Testado com Docker 29.8.2. |
-| MySQL | **8.4** (LTS) | `docker-compose.yml` (`image: mysql:8.4`) | LTS estável, compatível com Prisma, imagens multi-arch (Apple Silicon/Linux/WSL2). **Nunca tag `latest`.** |
-| Lockfile | `package-lock.json` versionado | raiz | Reprodutibilidade via `npm ci`. |
+## 1. Versões e pré-requisitos adotados
 
-> **Política de versões:** somente releases estáveis (sem beta/RC). Upgrade de versão exige justificativa registrada em PROGRESSO.md e testes executados (ADR do diretório de ADRs).
+| Ferramenta | Versão                                            | Onde é fixada                       | Justificativa                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------- | ------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js    | **26 LTS** (recomendado)                          | `.nvmrc`                            | Status **LTS confirmado em fonte oficial** (nodejs.org/about/previous-releases: v26 "Lithium" em LTS; v27 é Alpha, excluída). Compatibilidade verificada nos `engines` dos pacotes oficiais: Next 16 (`>=20.9`), NestJS 12 (`>=20`), Prisma 7 (`^22.18 \|\| ^24.11 \|\| >=26`), ESLint 10, Vitest 5 — o piso do projeto (`^22.18.0 \|\| ^24.11.0 \|\| >=26.0.0`) segue a restrição mais estrita (Prisma). |
+| npm        | **>= 10** (recomendado 11+)                       | `engines.npm`                       | Workspaces e `npm ci` com lockfile.                                                                                                                                                                                                                                                                                                                                                                       |
+| MySQL      | **8.4 LTS** na VM Windows de produção/homologação | documentado aqui                    | Compatível com Prisma (ADR-004); instalado como **serviço do Windows** (padrão SIGSEAF). **Sem Docker.**                                                                                                                                                                                                                                                                                                  |
+| MariaDB    | provisório em **desenvolvimento** apenas          | documentado aqui                    | **Não é equivalente ao MySQL em todos os aspectos** — restrições em ADR-004: sem funcionalidades exclusivas do MariaDB; migrations e consultas críticas validadas no MySQL 8.4; diferenças de charset, collation, tipos, JSON, índices e datas consideradas.                                                                                                                                              |
+| Lockfile   | `package-lock.json` versionado                    | raiz                                | Reprodutibilidade via `npm ci`.                                                                                                                                                                                                                                                                                                                                                                           |
+| nginx      | binário (Windows `nginx.exe`) na VM               | liberado quando os builds existirem | **Reverse proxy** do Next.js (SSR/SSG/ISR) e do NestJS, padrão SIGSEAF adaptado (`release/conf/nginx.conf`).                                                                                                                                                                                                                                                                                              |
+
+**Pré-requisitos de desenvolvimento:** Git, Node.js (`.nvmrc`), npm, MySQL 8.4+ **ou** MariaDB+ nativo (serviço do sistema). **Docker não é pré-requisito.**
 
 ### Compatibilidade de sistemas
 
-- **macOS com Apple Silicon** — suportado (Docker Desktop; imagens multi-arch).
-- **Linux** — suportado (Docker Engine + Compose plugin).
-- **Windows / Windows Server** — execução e implantação possíveis via WSL2 (dev) e como alvo de implantação; os comandos abaixo usam sintaxe compatível com shells POSIX e PowerShell é citada quando difere.
-- A aplicação **não depende de Docker em produção**: Docker é recurso do ambiente local/teste (ADR-011). Em produção o MySQL pode ser um serviço gerenciado ou instalação nativa.
-
-Requisitos de desenvolvimento: Node (ver `.nvmrc`), npm, Docker Desktop/Engine com Compose v2, Git. Nenhum caminho absoluto é usado na configuração.
+- **Windows / Windows Server (VM de execução)** — alvo principal: MySQL como serviço Windows, scripts `dev.bat`, `start_system.bat`, `stop_system.bat`, `nginx.exe`.
+- **macOS (Apple Silicon)** — desenvolvimento: `dev.sh`, `start_system.sh`, `stop_system.sh`, MySQL/MariaDB via Homebrew.
+- **Linux** — suportado: mesmos `.sh` + MySQL via systemd.
+- A aplicação **não depende de Docker em produção nem em dev** — apenas de Node, npm e MySQL nativo.
 
 ## 2. Responsabilidades dos ambientes
 
 ### Desenvolvimento (implementado nesta microtarefa)
-- Execução local via Docker Compose (`docker-compose.yml`).
-- Banco dedicado `conselhos_dev`, usuário da aplicação `conselhos_app` (não-root).
-- Dados fictícios exclusivamente (seeds futuros — ADR-004).
-- `LOG_LEVEL=info`/`debug` para diagnóstico (ADR-015).
+
+- Execução local via `dev.bat` / `dev.sh` (instala dependências se faltarem e sobem API/Web quando existirem).
+- Banco dedicado `conselhos_dev`, usuário da aplicação `conselhos_app` (nunca root — ADR-004).
+- Dados fictícios exclusivamente (seeds futuros).
+- `LOG_LEVEL=info`/`debug` para diagnóstico (ADR-015); logs em `logs/*.out` (padrão SIGSEAF, ignorados pelo Git).
 - Armazenamento local em `./var/storage` quando o driver `local` estiver em uso (ADR-007).
 
 ### Testes (documentado; implementação nos SDDs de teste)
+
 - Banco ou **schema independente** (ex.: `conselhos_test`), isolado do desenvolvimento.
 - Limpeza controlada por suíte; **proibido** apontar testes para banco de produção.
-- Os testes atuais (`npm test`) são estruturais e não tocam banco.
+- Os testes atuais (`npm test`) são estruturais e não tocam banco (SQLite em memória é opção aceita para testes unitários, como no SIGSEAF).
 
 ### Homologação (documentado — SDD-13)
-- Configuração semelhante à produção.
-- Dados fictícios ou devidamente anonimizados.
-- Validação funcional, visual e de segurança antes de qualquer publicação real.
+
+- Mesma topologia da VM de produção (MySQL serviço + Node + nginx), configuração equivalente.
+- Dados fictícios ou devidamente anonimizados; validação funcional, visual e de segurança.
 
 ### Produção (documentado — ADR-011/010)
-- Segredos exclusivamente externos ao repositório (gerenciador de segredos do provedor).
-- HTTPS obrigatório; banco protegido, não exposto publicamente.
-- Backups automáticos com restore testado periodicamente.
-- Logs controlados e sem segredos/dados pessoais (ADR-015).
-- Armazenamento de documentos persistente (bucket S3 compatível — ADR-007).
 
-## 3. Infraestrutura local
+- VM Windows: MySQL como serviço (início automático), aplicações Node, `nginx.exe` na porta 80.
+- **Timezone do servidor MySQL:** configurar `time_zone='+00:00'` no `my.ini` da VM (o padrão `SYSTEM` diverge da estratégia UTC do projeto — validação local confirmou o uso por sessão; pendência registrada).
+- Segredos exclusivamente fora do repositório (variáveis de ambiente da VM).
+- HTTPS (certificado no nginx), banco não exposto externamente, backups com restore testado.
+- Logs controlados e sem segredos/dados pessoais (ADR-015); armazenamento persistente (`./var/storage` ou S3 — ADR-007).
 
-`docker-compose.yml` na raiz executa **apenas o MySQL 8.4** neste momento:
+## 3. Scripts de infraestrutura
 
-- `restart: unless-stopped` (reinicialização controlada; não reinicia com política agressiva).
-- Volume persistente nomeado `conselhos-mt-mysql-data`.
-- **Healthcheck** com `mysqladmin ping` (variáveis resolvidas dentro do container, sem segredo no arquivo).
-- Charset/collation `utf8mb4`/`utf8mb4_unicode_ci` e `--default-time-zone=+00:00` (datas em UTC — regra do projeto).
-- Porta publicada somente em `127.0.0.1:${MYSQL_PORT:-3306}` (loopback; nunca `0.0.0.0`).
-- Credenciais exclusivamente por variáveis do `.env` (compose falha com mensagem orientativa se ausentes).
-- Redis, BullMQ e MinIO **não** são serviços desta etapa (sem consumidores — ADR-012/007).
+### Ciclo da aplicação (padrão SIGSEAF)
 
-## 4. Comandos de infraestrutura
+| Comando                                      | Efeito                                                                                                                 |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `dev.bat` (Windows) / `dev.sh` (macOS/Linux) | Dev: instala dependências se faltarem e sobem API/Web em janelas/log separados                                         |
+| `start_system.bat` / `start_system.sh`       | Sobe o que existir de forma **idempotente** (checa portas antes; inicia MySQL guidance, API, Web e nginx se presentes) |
+| `stop_system.bat` / `stop_system.sh`         | Para **somente** os processos nas portas 3000/3001 (+ nginx), preservando o MySQL e demais processos da máquina        |
+| `npm run infra:status`                       | Checagem de portas 3306/3000/3001 em 127.0.0.1 com orientação (exit 1 se o banco estiver fora)                         |
 
-| Comando | Efeito | Destrutivo? |
-|---|---|---|
-| `npm run infra:up` | Sobe o MySQL em background (`docker compose up -d`) | Não |
-| `npm run infra:down` | Para os serviços **preservando dados** (`docker compose down`, sem `-v`) | Não |
-| `npm run infra:status` | Estado dos serviços e healthcheck (`docker compose ps`) | Não |
-| `npm run infra:logs` | Últimas 200 linhas de log do MySQL | Não |
+### Ciclo do banco (serviço nativo do sistema — fora do alcance dos scripts npm)
 
-> ⚠️ **PROCEDIMENTO DESTRUTIVO (não é rotina):** `docker compose down -v` **exclui o volume e todos os dados do banco local**. Nunca execute sem confirmar; nunca execute contra produção. Não existe script npm para essa operação justamente para evitá-la.
+| Ambiente         | Iniciar                                    | Parar                        |
+| ---------------- | ------------------------------------------ | ---------------------------- |
+| Windows (VM)     | `net start MySQL84` (ou `services.msc`)    | `net stop MySQL84`           |
+| macOS (Homebrew) | `brew services start mariadb` (ou `mysql`) | `brew services stop mariadb` |
+| Linux (systemd)  | `sudo systemctl start mysql`               | `sudo systemctl stop mysql`  |
 
-## 5. Roteiro — preparar uma máquina nova
+> ⚠️ **PROCEDIMENTOS DESTRUTIVOS (não rotineiros, exigem confirmação):**
+>
+> - `docker...` — **não existe mais** nesta plataforma (sem Docker).
+> - `DROP DATABASE conselhos_dev;` / `DROP USER ...` — **perde dados locais**.
+> - `brew services stop`/`net stop` do MySQL — derruba o banco de **todos** os projetos da máquina; use apenas quando necessário.
+> - Exclusão de volume não se aplica (não há Docker); backups são a única proteção real.
 
-1. **Pré-requisitos:** instalar Git, Node.js LTS (ou `nvm install` na raiz do repo usa o `.nvmrc`), Docker Desktop/Engine com plugin Compose v2 (Linux: siga a doc oficial; Windows: ative WSL2).
+## 4. Roteiro — preparar uma máquina nova
+
+1. **Pré-requisitos:** Git; Node.js LTS (ou `nvm install` na raiz usa o `.nvmrc`); MySQL 8.4+ ou MariaDB+ nativo (Windows: instalador oficial → serviço `MySQL84`; macOS: `brew install mysql`/`mariadb`). **Docker não é necessário.**
 2. **Clonar:** `git clone <url-do-repositorio> && cd ConselhosMT`
-3. **Versão do Node:** `nvm use` (usa o `.nvmrc`; sem nvm, instale a mesma versão). Confirme com `node --version`.
-4. **Dependências:** `npm ci` (reproduz o `package-lock.json`; use `npm install` só para alterar dependências).
-5. **Configuração local:** `cp .env.example .env` (Windows: `copy .env.example .env`) e ajuste as senhas locais.
-6. **Iniciar o MySQL:** `npm run infra:up`
-7. **Saúde dos serviços:** `npm run infra:status` — aguarde `healthy` (ou `npm run infra:logs`).
-8. **Validar a conexão com o usuário da aplicação:**
-   ```sh
-   docker compose exec -T mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" -D"$MYSQL_DATABASE" -e "SELECT VERSION(), @@character_set_server, @@time_zone;"'
+3. **Versão do Node:** `nvm use` (usa o `.nvmrc`); confirme com `node --version`.
+4. **Dependências:** `npm ci` (reproduz o lockfile).
+5. **Configuração local:** `copy .env.example .env` (Windows) ou `cp .env.example .env` (macOS/Linux) e ajuste as senhas locais.
+6. **Banco:** garanta o serviço MySQL rodando (tabela da seção 3) e crie a base/usuário da aplicação:
+   ```sql
+   CREATE DATABASE IF NOT EXISTS conselhos_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER IF NOT EXISTS 'conselhos_app'@'localhost' IDENTIFIED BY '<senha-local>';
+   GRANT ALL PRIVILEGES ON conselhos_dev.* TO 'conselhos_app'@'localhost';
+   FLUSH PRIVILEGES;
    ```
-   (as variáveis vêm do ambiente do container — nada de senha em linha de comando.)
+7. **Verificar saúde:** `npm run infra:status` (deve reportar `OK :3306`).
+8. **Validar a conexão com o usuário da aplicação** (sem expor senha em logs):
+   ```sh
+   mysql -u conselhos_app -p -D conselhos_dev -e "SELECT VERSION(), @@character_set_server, @@time_zone;"
+   ```
 9. **Testes:** `npm test` e `npm run typecheck`.
-10. **Encerrar preservando dados:** `npm run infra:down` (o volume `conselhos-mt-mysql-data` permanece).
+10. **Executar a aplicação:** `dev.bat`/`dev.sh` (dev) ou `start_system.bat`/`start_system.sh` (subida completa); **encerrar com `stop_system.*` preservando o MySQL e os dados.**
 
-## 6. Problemas comuns
+## 5. Problemas comuns
 
-| Sintoma | Causa provável | Solução |
-|---|---|---|
-| `port is already allocated` / conflito de porta | Outro MySQL/instância usando 3306 | Mude `MYSQL_PORT` no `.env` e `DATABASE_URL` em conjunto; reexecute `infra:up` |
-| `Cannot connect to the Docker daemon` | Docker Desktop parado (macOS/Windows) ou service parado (Linux) | Abra o Docker Desktop / `sudo systemctl start docker` — depois `npm run infra:up` |
-| `MYSQL_PASSWORD não definido — copie .env.example...` | `.env` ausente ou incompleto | `cp .env.example .env` e preencha |
-| Falha de autenticação ao conectar | `DATABASE_URL` divergente de `MYSQL_USER`/`MYSQL_PASSWORD`/`MYSQL_DATABASE` | Alinhe as variáveis no `.env` (a URL deve usar o mesmo usuário/senha/banco) e recrie o container se o usuário já foi criado com outra senha (usuário é criado no primeiro boot do volume) |
-| `Exec format error` / erro de arquitetura | Imagem não compatível com o arch | `mysql:8.4` é multi-arch; verifique se o Docker roda em modo emulado correto no Apple Silicon e reinicie o daemon |
-| Container reiniciando (`loop`) | Senha/root password inválida no primeiro boot com volume existente | Volume antigo preserva usuário antigo: `infra:down` e suba de novo apenas após alinhar `.env` (excluir volume = destrutivo, requer confirmação) |
-| Permissão negada em `./var/storage` | Driver `local` criando diretório | Crie manualmente `mkdir -p var/storage` ou ajuste permissões (caminho relativo, sem caminhos absolutos) |
-| `npm ci` falha | Node fora da faixa `engines` ou lockfile desatualizado | Use o `.nvmrc`; se o lockfile mudou, confirme com quem alterou antes de `npm install` |
+| Sintoma                                             | Causa provável                                                              | Solução                                                                                                                                            |
+| --------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `infra:status` reporta `DOWN :3306`                 | Serviço MySQL parado                                                        | Windows: `net start MySQL84` / `services.msc`; macOS: `brew services start mariadb`; Linux: `sudo systemctl start mysql`                           |
+| Porta já em uso (3000/3001/3306)                    | Outro projeto (ex.: SIGSEAF) usando a mesma porta                           | Ajuste `WEB_PORT`/`API_PORT`/`MYSQL_PORT` no `.env` (atualize também `DATABASE_URL`); ou pare o serviço conflitante com `stop_system.*` + inspeção |
+| Falha de autenticação ao conectar                   | `DATABASE_URL` divergente de `MYSQL_USER`/`MYSQL_PASSWORD`/`MYSQL_DATABASE` | Alinhe as variáveis no `.env`; usuário criado com outra senha exige recriar o usuário (o banco preserva dados)                                     |
+| `ER_ACCESS_DENIED` para `conselhos_app`             | Usuário não criado ou senha divergente                                      | Execute o script SQL da etapa 8 do roteiro                                                                                                         |
+| `mysql: command not found` / cliente ausente        | Cliente não instalado                                                       | Instale `mysql`/`mariadb` client ou use o Workbench/pgAdmin equivalente                                                                            |
+| Erro de permissão em `./var/storage`                | Diretório inexistente                                                       | `mkdir -p var/storage` (caminho relativo, sem caminhos absolutos)                                                                                  |
+| `npm ci` falha                                      | Node fora da faixa `engines` ou lockfile divergente                         | Use o `.nvmrc`; confirme quem alterou o lockfile antes de `npm install`                                                                            |
+| Aplicação não sobe em `start_system.*`              | Framework ainda não inicializado                                            | Verifique a seção 6 — API em 00.06, Web em SDD-01                                                                                                  |
+| Incompatibilidade de arquitetura (VM/Apple Silicon) | Binário nativo de outro arch                                                | Node/MySQL têm builds oficiais para amd64 e arm64; baixe o instalador correto — nenhum binário do projeto é compilado nesta etapa                  |
 
-## 7. Marcos do roadmap — onde os frameworks são inicializados
+## 6. Marcos do roadmap — onde os frameworks são inicializados
 
-Para evitar lacunas (SDD-00/00.03 §9), a instalação/inicialização efetiva dos frameworks está registrada:
+| Marcos                                                                              | Microtarefa                                       |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Prisma + schema inicial + primeira migration                                        | **SDD-00 / 00.05 — Migrations**                   |
+| NestJS + aplicação + healthcheck + Swagger/OpenAPI                                  | **SDD-00 / 00.06 — API OpenAPI**                  |
+| ESLint/Prettier + `npm run lint`                                                    | **SDD-00 / 00.04 — CI**                           |
+| Next.js + Tailwind + shadcn/ui + `packages/ui`                                      | **SDD-01 / 01.01**                                |
+| `nginx.conf` da VM (reverse proxy do Next.js SSR/SSG/ISR e do NestJS) e `nginx.exe` | **SDD-01 / 01.02** (quando houver app executável) |
+| Playwright + axe                                                                    | **SDD-01** (gates de UI)                          |
 
-| Marcos | Microtarefa |
-|---|---|
-| Prisma + schema inicial + primeira migration | **SDD-00 / 00.05 — Migrations** |
-| NestJS + aplicação + healthcheck + Swagger/OpenAPI | **SDD-00 / 00.06 — API OpenAPI** |
-| ESLint/Prettier + `npm run lint` | **SDD-00 / 00.04 — CI** |
-| Next.js + Tailwind + shadcn/ui + `packages/ui` (tokens/componentes) | **SDD-01 / 01.01 — Design system e frontend** (execução visual no SDD-01, conforme autorização) |
-| Playwright + axe | **SDD-01/00.04** conforme gates de UI (SDD-01) |
+Nesta microtarefa (00.03) **nenhum framework foi instalado** — apenas infraestrutura, scripts e documentação.
 
-Nesta microtarefa (00.03) **nenhum framework foi instalado** — apenas infraestrutura e documentação.
+## 7. Segurança do ambiente
 
-## 8. Segurança do ambiente
-
-- `.env` está no `.gitignore`; `.env.example` é o único arquivo versionável com variáveis (exemplos).
-- Nenhuma credencial real versionada; teste automatizado falha se existir `.env` versionável na raiz (`test/arquitetura.test.js`).
-- Banco local com usuário dedicado (não-root) e porta restrita ao loopback.
-- Nenhum segredo em logs, relatórios ou saídas de teste (variáveis resolvidas dentro do container; consultas de validação não imprimem senhas).
-- Separação dev/teste/homologação/prod descrita na seção 2; produção exige segredos externos (ADR-010/011).
+- `.env` no `.gitignore`; `.env.example` é o único arquivo versionável com variáveis (apenas exemplos).
+- Nenhuma credencial real versionada; teste automatizado falha se existir `.env` na raiz (`test/arquitetura.test.js`).
+- Banco: usuário dedicado (nunca root), escutando em 127.0.0.1, porta padrão 3306 **não exposta publicamente** (firewall da VM deve restringir).
+- Nenhum segredo em logs, relatórios ou saídas de teste (scripts imprimem status, nunca senhas).
+- Separação dev/teste/homologação/prod na seção 2; produção exige segredos externos (ADR-010/011).

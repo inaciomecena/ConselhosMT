@@ -1,0 +1,19 @@
+// Conselhos MT — schema Prisma (SDD-00/00.05)
+// Banco de referência: MySQL 8.4 LTS (ADR-004). Desenvolvimento provisório
+// em MariaDB com as restrições registradas no ADR-004 (sem funcionalidades
+// exclusivas do MariaDB; migrations validadas no MySQL 8.4 na homologação).
+//
+// A URL de conexão NÃO fica aqui: é configurada em prisma.config.ts (Prisma 7)
+// a partir da variável privada DATABASE_URL.
+//
+// Convenções de modelagem: docs/architecture/database.md
+// Convenções multi-tenant: ADR-005 + docs/architecture/database.md §multi-tenant
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
