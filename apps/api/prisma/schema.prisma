@@ -17,3 +17,40 @@ generator client {
 datasource db {
   provider = "mysql"
 }
+
+// ---------------------------------------------------------------------------
+// Estrutural — parâmetros GLOBAIS da instalação (sem tenant, sem domínio de
+// conselho/usuário/reunião). Conteúdo da primeira migration autorizado pelo
+// autorizador da microtarefa 00.05 (registrado em PROGRESSO.md).
+//
+// Convenções aplicadas (docs/architecture/database.md):
+//  - ID opaco CHAR(36) com UUID v4 gerado pela APLICAÇÃO (nunca sequencial);
+//  - tabela em snake_case via @@map; colunas já em snake_case;
+//  - timestamps DATETIME(3) em UTC (a sessão é fixada em +00:00 pelo adapter);
+//  - sem exclusão lógica: parâmetro de configuração não tem histórico a
+//    preservar (deleted_at é usado apenas onde houver justificativa);
+//  - sem JSON: valor escalar em TEXT;
+//  - sem conselho_id: entidade global (o isolamento por tenant aplica-se às
+//    entidades de domínio vinculadas a um conselho — ADR-005).
+// ---------------------------------------------------------------------------
+model ConfigPlataforma {
+  /// Identificador opaco (UUID v4 gerado pela aplicação).
+  id String @id @default(uuid()) @db.Char(36)
+
+  /// Nome técnico único do parâmetro (ex.: "nome_plataforma", "versao_esquema").
+  chave String @unique @db.VarChar(64)
+
+  /// Valor do parâmetro (escalar; não substitui modelagem relacional).
+  valor String @db.Text
+
+  /// Propósito do parâmetro — documentação versionada junto com o dado.
+  descricao String? @db.VarChar(255)
+
+  /// Criação em UTC.
+  criado_em DateTime @default(now()) @db.DateTime(3)
+
+  /// Última alteração em UTC (gerado pela aplicação).
+  atualizado_em DateTime @updatedAt @db.DateTime(3)
+
+  @@map("config_plataforma")
+}

@@ -9,9 +9,20 @@
     "typecheck": "tsc -p tsconfig.json",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
+    "db:smoke": "tsx src/database/smoke.ts",
+    "db:dml:check": "tsx src/database/dml-check.ts",
     "db:migrate:dev": "node ../../scripts/db-guard.mjs && prisma migrate dev",
     "db:migrate:deploy": "node ../../scripts/db-guard.mjs --deploy && prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
     "db:studio": "node ../../scripts/db-guard.mjs && prisma studio"
+  },
+  "devDependencies": {
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "@prisma/adapter-mariadb": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^18.0.10"
   }
 }

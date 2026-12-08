@@ -19,6 +19,7 @@ Complementa o [README](../../README.md) e o [ADR-011 — Implantação e ambient
 | MySQL      | **8.4 LTS** na VM Windows de produção/homologação | documentado aqui                    | Compatível com Prisma (ADR-004); instalado como **serviço do Windows** (padrão SIGSEAF). **Sem Docker.**                                                                                                                                                                                                                                                                                                  |
 | MariaDB    | provisório em **desenvolvimento** apenas          | documentado aqui                    | **Não é equivalente ao MySQL em todos os aspectos** — restrições em ADR-004: sem funcionalidades exclusivas do MariaDB; migrations e consultas críticas validadas no MySQL 8.4; diferenças de charset, collation, tipos, JSON, índices e datas consideradas.                                                                                                                                              |
 | Lockfile   | `package-lock.json` versionado                    | raiz                                | Reprodutibilidade via `npm ci`.                                                                                                                                                                                                                                                                                                                                                                           |
+| Prisma ORM | **7.10.1** (estável)                              | `apps/api/package.json`             | `latest` do npm aponta para `8.0.0-rc.42` (RC — excluído); a linha 8.x ainda não tem versão estável. Exige **driver adapter** (`@prisma/adapter-mariadb`) e `prisma.config.ts` — ver [database.md](database.md#1-stack-e-versões).                                                                                                                                                                        |
 | nginx      | binário (Windows `nginx.exe`) na VM               | liberado quando os builds existirem | **Reverse proxy** do Next.js (SSR/SSG/ISR) e do NestJS, padrão SIGSEAF adaptado (`release/conf/nginx.conf`).                                                                                                                                                                                                                                                                                              |
 
 **Pré-requisitos de desenvolvimento:** Git, Node.js (`.nvmrc`), npm, MySQL 8.4+ **ou** MariaDB+ nativo (serviço do sistema). **Docker não é pré-requisito.**
@@ -35,7 +36,8 @@ Complementa o [README](../../README.md) e o [ADR-011 — Implantação e ambient
 ### Desenvolvimento (implementado nesta microtarefa)
 
 - Execução local via `dev.bat` / `dev.sh` (instala dependências se faltarem e sobem API/Web quando existirem).
-- Banco dedicado `conselhos_dev`, usuário da aplicação `conselhos_app` (nunca root — ADR-004).
+- Bancos dedicados: `conselhos_dev` (desenvolvimento), `conselhos_test` (testes, independente), `conselhos_shadow` (shadow do Prisma Migrate).
+- Usuários dedicados: `conselhos_app` (aplicação, **somente DML**), `conselhos_test_app` (testes), `conselhos_migrate` (migrations/DDL). **Nunca root** — ADR-004 e [database.md §3](database.md#3-usuários-e-permissões).
 - Dados fictícios exclusivamente (seeds futuros).
 - `LOG_LEVEL=info`/`debug` para diagnóstico (ADR-015); logs em `logs/*.out` (padrão SIGSEAF, ignorados pelo Git).
 - Armazenamento local em `./var/storage` quando o driver `local` estiver em uso (ADR-007).
@@ -70,6 +72,21 @@ Complementa o [README](../../README.md) e o [ADR-011 — Implantação e ambient
 | `stop_system.bat` / `stop_system.sh`         | Para **somente** os processos nas portas 3000/3001 (+ nginx), preservando o MySQL e demais processos da máquina        |
 | `npm run infra:status`                       | Checagem de portas 3306/3000/3001 em 127.0.0.1 com orientação (exit 1 se o banco estiver fora)                         |
 
+### Ciclo do banco (Prisma ORM 7 — SDD-00/00.05)
+
+| Comando                     | Efeito                                                                                   | Ambiente           |
+| --------------------------- | ---------------------------------------------------------------------------------------- | ------------------ |
+| `npm run db:validate`       | Valida o schema estaticamente (sem banco)                                                | qualquer (CI)      |
+| `npm run db:generate`       | Gera o Prisma Client em `apps/api/src/generated/` (não versionado)                       | qualquer           |
+| `npm run db:migrate:dev`    | Cria/aplica migration — **bloqueado fora do local** (`scripts/db-guard.mjs`)             | só desenvolvimento |
+| `npm run db:migrate:deploy` | Aplica migrations versionadas (fluxo de implantação; remoto exige `DB_CONFIRM_DEPLOY=1`) | implantação        |
+| `npm run db:migrate:status` | Estado das migrations                                                                    | qualquer (leitura) |
+| `npm run db:studio`         | Interface de dados — **bloqueada fora do local**                                         | só desenvolvimento |
+| `npm run db:smoke`          | Diagnóstico: usuário, banco, charset, fuso UTC                                           | qualquer (leitura) |
+| `npm run db:dml:check`      | Round-trip INSERT/SELECT/UPDATE/DELETE sem resíduo                                       | dev/testes         |
+
+Procedimento completo: [docs/development/migrations.md](../development/migrations.md).
+
 ### Ciclo do banco (serviço nativo do sistema — fora do alcance dos scripts npm)
 
 | Ambiente         | Iniciar                                    | Parar                        |
@@ -92,20 +109,34 @@ Complementa o [README](../../README.md) e o [ADR-011 — Implantação e ambient
 3. **Versão do Node:** `nvm use` (usa o `.nvmrc`); confirme com `node --version`.
 4. **Dependências:** `npm ci` (reproduz o lockfile).
 5. **Configuração local:** `copy .env.example .env` (Windows) ou `cp .env.example .env` (macOS/Linux) e ajuste as senhas locais.
-6. **Banco:** garanta o serviço MySQL rodando (tabela da seção 3) e crie a base/usuário da aplicação:
+6. **Banco:** garanta o serviço MySQL rodando (tabela da seção 3) e crie bancos e usuários (detalhes e grants em [database.md §2–3](database.md#2-bancos-e-separação-de-ambientes-5)):
    ```sql
-   CREATE DATABASE IF NOT EXISTS conselhos_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE DATABASE IF NOT EXISTS conselhos_dev   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE DATABASE IF NOT EXISTS conselhos_test  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE DATABASE IF NOT EXISTS conselhos_shadow CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+   -- usuário da APLICAÇÃO: somente DML (sem DDL)
    CREATE USER IF NOT EXISTS 'conselhos_app'@'localhost' IDENTIFIED BY '<senha-local>';
-   GRANT ALL PRIVILEGES ON conselhos_dev.* TO 'conselhos_app'@'localhost';
+   GRANT SELECT, INSERT, UPDATE, DELETE, REFERENCES ON conselhos_dev.* TO 'conselhos_app'@'localhost';
+
+   -- usuário de TESTES: somente DML no banco de testes
+   CREATE USER IF NOT EXISTS 'conselhos_test_app'@'localhost' IDENTIFIED BY '<senha-testes>';
+   GRANT SELECT, INSERT, UPDATE, DELETE, REFERENCES ON conselhos_test.* TO 'conselhos_test_app'@'localhost';
+
+   -- usuário de MIGRATIONS: DDL apenas nos bancos da plataforma
+   CREATE USER IF NOT EXISTS 'conselhos_migrate'@'localhost' IDENTIFIED BY '<senha-migrations>';
+   GRANT ALL PRIVILEGES ON conselhos_dev.*    TO 'conselhos_migrate'@'localhost';
+   GRANT ALL PRIVILEGES ON conselhos_test.*   TO 'conselhos_migrate'@'localhost';
+   GRANT ALL PRIVILEGES ON conselhos_shadow.* TO 'conselhos_migrate'@'localhost';
    FLUSH PRIVILEGES;
    ```
 7. **Verificar saúde:** `npm run infra:status` (deve reportar `OK :3306`).
-8. **Validar a conexão com o usuário da aplicação** (sem expor senha em logs):
-   ```sh
-   mysql -u conselhos_app -p -D conselhos_dev -e "SELECT VERSION(), @@character_set_server, @@time_zone;"
-   ```
-9. **Testes:** `npm test` e `npm run typecheck`.
-10. **Executar a aplicação:** `dev.bat`/`dev.sh` (dev) ou `start_system.bat`/`start_system.sh` (subida completa); **encerrar com `stop_system.*` preservando o MySQL e os dados.**
+8. **Configurar as URLs:** preencher no `.env` `DATABASE_URL`, `MIGRATE_DATABASE_URL`, `SHADOW_DATABASE_URL` e `TEST_DATABASE_URL` (formato em `.env.example`).
+9. **Gerar e validar:** `npm run db:generate` e `npm run db:validate`.
+10. **Aplicar migrations:** `npm run db:migrate:dev` (dev) ou `npm run db:migrate:deploy` (implantação).
+11. **Validar a conexão:** `npm run db:smoke` (confere usuário dedicado, utf8mb4 e sessão em UTC) e `npm run db:migrate:status`.
+12. **Testes:** `npm run check`.
+13. **Executar a aplicação:** `dev.bat`/`dev.sh` (dev) ou `start_system.bat`/`start_system.sh` (subida completa); **encerrar com `stop_system.*` preservando o MySQL e os dados.**
 
 ## 5. Problemas comuns
 
@@ -123,21 +154,21 @@ Complementa o [README](../../README.md) e o [ADR-011 — Implantação e ambient
 
 ## 6. Marcos do roadmap — onde os frameworks são inicializados
 
-| Marcos                                                                              | Microtarefa                                       |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Prisma + schema inicial + primeira migration                                        | **SDD-00 / 00.05 — Migrations**                   |
-| NestJS + aplicação + healthcheck + Swagger/OpenAPI                                  | **SDD-00 / 00.06 — API OpenAPI**                  |
-| ESLint/Prettier + `npm run lint`                                                    | **SDD-00 / 00.04 — CI**                           |
-| Next.js + Tailwind + shadcn/ui + `packages/ui`                                      | **SDD-01 / 01.01**                                |
-| `nginx.conf` da VM (reverse proxy do Next.js SSR/SSG/ISR e do NestJS) e `nginx.exe` | **SDD-01 / 01.02** (quando houver app executável) |
-| Playwright + axe                                                                    | **SDD-01** (gates de UI)                          |
+| Marcos                                                                              | Microtarefa                                            |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Prisma + schema inicial + primeira migration                                        | ~~SDD-00 / 00.05 — Migrations~~ **concluído em 00.05** |
+| NestJS + aplicação + healthcheck + Swagger/OpenAPI                                  | **SDD-00 / 00.06 — API OpenAPI**                       |
+| ESLint/Prettier + `npm run lint`                                                    | **SDD-00 / 00.04 — CI**                                |
+| Next.js + Tailwind + shadcn/ui + `packages/ui`                                      | **SDD-01 / 01.01**                                     |
+| `nginx.conf` da VM (reverse proxy do Next.js SSR/SSG/ISR e do NestJS) e `nginx.exe` | **SDD-01 / 01.02** (quando houver app executável)      |
+| Playwright + axe                                                                    | **SDD-01** (gates de UI)                               |
 
-Nesta microtarefa (00.03) **nenhum framework foi instalado** — apenas infraestrutura, scripts e documentação.
+Nesta microtarefa (00.03) **nenhum framework foi instalado** — apenas infraestrutura, scripts e documentação. O **Prisma** entrou em 00.05 (sem NestJS, que é 00.06).
 
 ## 7. Segurança do ambiente
 
 - `.env` no `.gitignore`; `.env.example` é o único arquivo versionável com variáveis (apenas exemplos).
-- Nenhuma credencial real versionada; teste automatizado falha se existir `.env` na raiz (`test/arquitetura.test.js`).
+- Nenhuma credencial real versionada; teste automatizado falha se o `.env` da raiz for versionável (`test/arquitetura.test.mjs`, via `git check-ignore`).
 - Banco: usuário dedicado (nunca root), escutando em 127.0.0.1, porta padrão 3306 **não exposta publicamente** (firewall da VM deve restringir).
 - Nenhum segredo em logs, relatórios ou saídas de teste (scripts imprimem status, nunca senhas).
 - Separação dev/teste/homologação/prod na seção 2; produção exige segredos externos (ADR-010/011).

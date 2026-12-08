@@ -52,18 +52,24 @@ Guia completo de ambientes, versões, troubleshooting e roteiro de nova máquina
 
 ## Comandos
 
-| Comando                            | Descrição                                                                                                |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `npm ci`                           | Instala dependências exatas do lockfile                                                                  |
-| `npm run lint` / `lint:fix`        | ESLint (validação / correção explícita)                                                                  |
-| `npm run format` / `format:check`  | Prettier (escrita / verificação)                                                                         |
-| `npm run typecheck`                | Verificação de tipos em todas as workspaces                                                              |
-| `npm test`                         | Testes estruturais e de qualidade                                                                        |
-| `npm run verify:repo`              | Integridade Git: segredos, Docker, docs/ADRs, lockfile                                                   |
-| `npm run check`                    | **Todas as validações não-destrutivas** (o que a CI executa)                                             |
-| `npm run infra:status`             | Checa portas 3306/3000/3001 (banco nativo, sem Docker)                                                   |
-| `dev.bat` / `dev.sh`               | Dev local (instala deps e sobem API/Web quando existirem)                                                |
-| `start_system.*` / `stop_system.*` | Subida idempotente / parada seletiva por identidade de processo (banco e processos externos preservados) |
+| Comando                             | Descrição                                                                                                |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `npm ci`                            | Instala dependências exatas do lockfile                                                                  |
+| `npm run lint` / `lint:fix`         | ESLint (validação / correção explícita)                                                                  |
+| `npm run format` / `format:check`   | Prettier (escrita / verificação)                                                                         |
+| `npm run typecheck`                 | Verificação de tipos em todas as workspaces                                                              |
+| `npm test`                          | Testes estruturais e de qualidade                                                                        |
+| `npm run db:validate`               | Validação estática do schema Prisma (sem banco)                                                          |
+| `npm run db:generate`               | Gera o Prisma Client (`apps/api/src/generated/`, não versionado)                                         |
+| `npm run db:migrate:dev`            | Cria/aplica migration — apenas em desenvolvimento local (guarda de identidade)                           |
+| `npm run db:migrate:deploy`         | Aplica migrations versionadas (fluxo de implantação)                                                     |
+| `npm run db:migrate:status`         | Consulta o estado das migrations                                                                         |
+| `npm run db:smoke` / `db:dml:check` | Diagnóstico de conexão e round-trip DML (usuário dedicado, UTC)                                          |
+| `npm run verify:repo`               | Integridade Git: segredos, Docker, docs/ADRs, lockfile                                                   |
+| `npm run check`                     | **Todas as validações não-destrutivas** (o que a CI executa)                                             |
+| `npm run infra:status`              | Checa portas 3306/3000/3001 (banco nativo, sem Docker)                                                   |
+| `dev.bat` / `dev.sh`                | Dev local (instala deps e sobem API/Web quando existirem)                                                |
+| `start_system.*` / `stop_system.*`  | Subida idempotente / parada seletiva por identidade de processo (banco e processos externos preservados) |
 
 CI: GitHub Actions (`.github/workflows/ci.yml`) em PRs, push em `main` e execução manual —
 mesmos comandos locais, sem Docker, sem segredos, permissão mínima. Detalhes: [`docs/development/quality-gates.md`](docs/development/quality-gates.md).

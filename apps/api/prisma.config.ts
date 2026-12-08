@@ -21,7 +21,7 @@ import { config as loadEnv } from "dotenv";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "prisma/config";
 
-loadEnv({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
+loadEnv({ path: fileURLToPath(new URL("../../.env", import.meta.url)), quiet: true });
 
 export default defineConfig({
   schema: "prisma/schema.prisma",

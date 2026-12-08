@@ -21,10 +21,14 @@ import { fileURLToPath } from "node:url";
 loadEnv({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
 
 const ehDeploy = process.argv.includes("--deploy");
-const url = process.env.DATABASE_URL ?? "";
+// Mesma precedência usada por apps/api/prisma.config.ts: a CLI de migrations
+// usa o usuário de migrations; sem ele, cai para a URL da aplicação.
+const url = process.env.MIGRATE_DATABASE_URL ?? process.env.DATABASE_URL ?? "";
 
 if (!url.trim()) {
-  console.error("db-guard: DATABASE_URL ausente ou vazia — configure o arquivo .env na raiz do repositório.");
+  console.error(
+    "db-guard: MIGRATE_DATABASE_URL/DATABASE_URL ausente ou vazia — configure o arquivo .env na raiz do repositório.",
+  );
   process.exit(1);
 }
 
@@ -32,7 +36,9 @@ let parsed;
 try {
   parsed = new URL(url);
 } catch {
-  console.error("db-guard: DATABASE_URL não é uma URL válida (não é possível confirmar o banco de destino).");
+  console.error(
+    "db-guard: DATABASE_URL não é uma URL válida (não é possível confirmar o banco de destino).",
+  );
   process.exit(1);
 }
 
@@ -43,16 +49,25 @@ const local = host === "127.0.0.1" || host === "localhost" || host === "::1" || 
 const producao = process.env.NODE_ENV === "production";
 
 console.log(`db-guard: banco de destino ${identidade}`);
+if (process.env.MIGRATE_DATABASE_URL) {
+  console.log(
+    "db-guard: usuário de migrations (DDL) — a aplicação usa DATABASE_URL (somente DML).",
+  );
+}
 
 if (!ehDeploy) {
   // Comandos de desenvolvimento: somente ambiente local
   if (producao) {
-    console.error("db-guard: BLOQUEADO — NODE_ENV=production; comandos de desenvolvimento nunca rodam em produção.");
+    console.error(
+      "db-guard: BLOQUEADO — NODE_ENV=production; comandos de desenvolvimento nunca rodam em produção.",
+    );
     process.exit(1);
   }
   if (!local && process.env.DB_ALLOW_REMOTE !== "1") {
     console.error(`db-guard: BLOQUEADO — alvo remoto (${host}) para comando de desenvolvimento.`);
-    console.error("           Use db:migrate:deploy para implantação, ou defina DB_ALLOW_REMOTE=1 apenas se tiver certeza.");
+    console.error(
+      "           Use db:migrate:deploy para implantação, ou defina DB_ALLOW_REMOTE=1 apenas se tiver certeza.",
+    );
     process.exit(1);
   }
   console.log("db-guard: OK (ambiente de desenvolvimento local).");
