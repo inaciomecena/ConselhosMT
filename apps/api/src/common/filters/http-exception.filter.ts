@@ -26,7 +26,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
         title: message,
         status,
         detail: message,
-        instance: req.url,
+        instance: req.url.split("?")[0],
         code:
           status === 404
             ? "NOT_FOUND"
