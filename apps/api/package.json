@@ -3,10 +3,15 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "description": "Serviço de negócio e autorização — esqueleto inicial (stack a validar no ADR 00.02)",
+  "description": "Servi\u00e7o de neg\u00f3cio e autoriza\u00e7\u00e3o \u2014 esqueleto inicial (stack a validar no ADR 00.02)",
   "main": "src/index.ts",
   "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "start:dev": "tsx watch src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
+    "test": "jest",
+    "lint": "eslint src --ext .ts",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:smoke": "tsx src/database/smoke.ts",
@@ -39,5 +44,20 @@
     "helmet": "^8.3.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "extensionsToTreatAsEsm": [
+      ".ts"
+    ],
+    "transform": {
+      "^.+\\.ts$": [
+        "ts-jest",
+        {
+          "useESM": true
+        }
+      ]
+    }
   }
 }
