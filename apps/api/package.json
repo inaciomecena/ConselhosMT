@@ -10,7 +10,7 @@
     "start": "node dist/main.js",
     "start:dev": "tsx watch src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "jest",
+    "test": "node --experimental-vm-modules ../../node_modules/.bin/jest",
     "lint": "eslint src --ext .ts",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
@@ -24,6 +24,7 @@
   "devDependencies": {
     "@nestjs/cli": "^12.0.15",
     "@nestjs/testing": "^12.6.3",
+    "@types/jest": "^30.0.0",
     "@types/supertest": "^7.2.1",
     "jest": "^30.5.2",
     "prisma": "^7.10.1",
@@ -55,9 +56,16 @@
       "^.+\\.ts$": [
         "ts-jest",
         {
-          "useESM": true
+          "useESM": true,
+          "isolatedModules": true
         }
       ]
+    },
+    "testMatch": [
+      "**/test/**/*.spec.ts"
+    ],
+    "moduleNameMapper": {
+      "^(\\.{1,2}/.*)\\.js$": "$1"
     }
   }
 }
