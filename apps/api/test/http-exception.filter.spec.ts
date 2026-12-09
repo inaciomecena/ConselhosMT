@@ -1,9 +1,15 @@
+import { jest } from "@jest/globals";
+
 import { HttpException, HttpStatus } from "@nestjs/common";
 import { HttpExceptionFilter } from "../src/common/filters/http-exception.filter.js";
 
 function host() {
-  const res: any = { status: jest.fn().mockReturnThis(), type: jest.fn().mockReturnThis(), json: jest.fn() };
-  const req: any = { url: "/api/v1/test?secret=x", requestId: "rid-123", headers: {} };
+  const res: unknown = {
+    status: jest.fn().mockReturnThis(),
+    type: jest.fn().mockReturnThis(),
+    json: jest.fn(),
+  };
+  const req: unknown = { url: "/api/v1/test?secret=x", requestId: "rid-123", headers: {} };
   const filter = new HttpExceptionFilter();
   return { filter, req, res };
 }
@@ -11,7 +17,9 @@ function host() {
 describe("HttpExceptionFilter", () => {
   it("maps known HTTP exception", () => {
     const { filter, req, res } = host();
-    filter.catch(new HttpException("bad request", HttpStatus.BAD_REQUEST), { switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }) });
+    filter.catch(new HttpException("bad request", HttpStatus.BAD_REQUEST), {
+      switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }),
+    });
     expect(res.status).toHaveBeenCalledWith(400);
     const body = res.json.mock.calls[0][0];
     expect(body.type).toBe("about:blank");
@@ -23,7 +31,9 @@ describe("HttpExceptionFilter", () => {
 
   it("maps unexpected exception generically", () => {
     const { filter, req, res } = host();
-    filter.catch(new Error("boom"), { switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }) });
+    filter.catch(new Error("boom"), {
+      switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }),
+    });
     expect(res.status).toHaveBeenCalledWith(500);
     const body = res.json.mock.calls[0][0];
     expect(body.code).toBe("INTERNAL_ERROR");
@@ -34,8 +44,9 @@ describe("HttpExceptionFilter", () => {
 
   it("sets application/problem+json", () => {
     const { filter, req, res } = host();
-    filter.catch(new HttpException("not found", HttpStatus.NOT_FOUND), { switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }) });
+    filter.catch(new HttpException("not found", HttpStatus.NOT_FOUND), {
+      switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }),
+    });
     expect(res.type).toHaveBeenCalledWith("application/problem+json");
   });
 });
-EOF
