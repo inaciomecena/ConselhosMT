@@ -11,7 +11,7 @@
  * no `.gitignore` e apenas `.env.example` é versionável.
  */
 import { config as loadEnv } from "dotenv";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, URL } from "node:url";
 
 loadEnv({
   path: fileURLToPath(new URL("../../../.env", import.meta.url)),

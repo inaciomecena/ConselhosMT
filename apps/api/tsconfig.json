@@ -1,15 +1,21 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "rootDir": "src",
-    "outDir": "dist",
-    "noEmit": false,
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "isolatedModules": true,
-    "esModuleInterop": true
-  },
-  "include": ["src"]
+    "extends":  "../../tsconfig.base.json",
+    "compilerOptions":  {
+                            "outDir":  "dist",
+                            "lib":  [
+                                        "ES2023",
+                                        "DOM"
+                                    ],
+                            "moduleResolution":  "NodeNext",
+                            "experimentalDecorators":  true,
+                            "isolatedModules":  true,
+                            "emitDecoratorMetadata":  true,
+                            "module":  "NodeNext",
+                            "esModuleInterop":  true,
+                            "noEmit":  false,
+                            "rootDir":  "src"
+                        },
+    "include":  [
+                    "src"
+                ]
 }
