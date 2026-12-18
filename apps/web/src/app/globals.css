@@ -1,3 +1,61 @@
-﻿@tailwind base;
+﻿@import "@conselhos/ui/src/styles/tokens.css";
+
+@tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  :root {
+    --font-sans: "Source Sans 3", system-ui, sans-serif;
+    --font-heading: "Source Sans 3", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", monospace;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Focus visible para acessibilidade */
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Container padrão para portal público */
+  .container-public {
+    @apply mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Container para área administrativa */
+  .container-admin {
+    @apply mx-auto max-w-full px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Link padrão institucional */
+  .link-institucional {
+    @apply text-link underline-offset-2 hover:underline transition-colors duration-200;
+  }
+
+  /* Texto muted */
+  .text-muted {
+    @apply text-muted-foreground;
+  }
+}

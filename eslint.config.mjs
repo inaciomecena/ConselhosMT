@@ -22,6 +22,8 @@ export default tseslint.config(
       "apps/api/src/generated/**",
       "docs/conselhos-sdd/**",
       "docs/architecture/adr/**",
+      ".agents/skills/**",
+      "apps/web/next-env.d.ts",
     ],
   },
   js.configs.recommended,

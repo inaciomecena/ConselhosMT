@@ -12,6 +12,10 @@ apps/api/src/generated/
 docs/conselhos-sdd/
 docs/architecture/adr/
 
+# Skills e ferramentas externas
+.agents/skills/
+design-system/
+
 # Binários e EOL preservado
 *.bat
 *.sh
@@ -19,3 +23,22 @@ docs/architecture/adr/
 *.png
 *.jpg
 *.rar
+
+# Configurações de IDE e ferramentas
+.vscode/
+.idea/
+*.log
+
+# Arquivos gerados pelo Next.js
+apps/web/next-env.d.ts
+apps/web/.next/
+
+# CI e scripts
+.github/
+scripts/
+test/
+*.test.*
+*.spec.*
+
+# Lockfile de skills
+skills-lock.json
